@@ -16,6 +16,18 @@ node_modules/
 dist/
 build/
 .cache/
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# Test artifacts
+test-results/
+playwright-report/
+
+# Database files
+*.sqlite
+*.sqlite3
+*.db
 
 # Logs
 *.log
