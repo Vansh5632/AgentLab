@@ -10,7 +10,12 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 const variantStyles: Record<ButtonVariant, React.CSSProperties> = {
-  primary: { background: tokens.color.accent, color: '#fff', border: 'none' },
+  primary: {
+    background: tokens.color.accent,
+    color: '#062024',
+    border: 'none',
+    boxShadow: '0 0 18px rgba(18, 216, 255, 0.16)',
+  },
   secondary: {
     background: tokens.color.surfaceMuted,
     color: tokens.color.text,
@@ -35,7 +40,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
     fontSize: size === 'sm' ? 12 : 13,
     cursor: loading || disabled ? 'not-allowed' : 'pointer',
     opacity: loading || disabled ? 0.6 : 1,
-    transition: 'background 120ms ease',
+    minHeight: size === 'sm' ? 28 : 34,
+    fontWeight: 700,
+    transition: 'background 120ms ease, border-color 120ms ease, box-shadow 120ms ease',
     ...variantStyles[variant],
     ...style,
   };

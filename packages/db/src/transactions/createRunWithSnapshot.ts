@@ -19,12 +19,12 @@ export async function createRunWithSnapshot(
   input: CreateRunWithSnapshotInput,
 ): Promise<{ runId: string }> {
   const runId = makeRunId();
-  // better-sqlite3 transaction is sync; the insert is atomic.
-  db.transaction((tx) => {
+  await db.transaction(async (tx) => {
     if (!input.graphSnapshot) {
       throw new Error('Missing graph snapshot');
     }
-    tx.insert(runs)
+    await tx
+      .insert(runs)
       .values({
         id: runId,
         agentVersionId: input.agentVersionId,
@@ -41,8 +41,7 @@ export async function createRunWithSnapshot(
           toolCallCount: 0,
           errorCount: 0,
         }),
-      })
-      .run();
+      });
   });
   return { runId };
 }

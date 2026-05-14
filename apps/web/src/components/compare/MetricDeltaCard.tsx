@@ -4,8 +4,8 @@ import type { MetricDelta } from '@agentlab/domain';
 
 export function MetricDeltaCard({ deltas }: { deltas: MetricDelta[] }): JSX.Element {
   return (
-    <Card title="Metric deltas">
-      <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
+    <Card title="Metric deltas" className="lab-panel metric-delta-card">
+      <table>
         <thead>
           <tr>
             <th align="left">Metric</th>
@@ -20,7 +20,9 @@ export function MetricDeltaCard({ deltas }: { deltas: MetricDelta[] }): JSX.Elem
               <td>{d.key}</td>
               <td align="right">{d.left}</td>
               <td align="right">{d.right}</td>
-              <td align="right">{d.delta}</td>
+              <td align="right" className={d.delta === 0 ? 'neutral' : d.delta < 0 ? 'positive' : 'negative'}>
+                {d.delta}
+              </td>
             </tr>
           ))}
         </tbody>

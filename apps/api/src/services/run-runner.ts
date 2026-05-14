@@ -34,7 +34,7 @@ export async function runWithPersistence(args: ExecuteRunArgs, deps: RunRunnerDe
     runId: args.runId,
     graph: args.graph,
     input: args.input,
-    providers: { get: (id) => getProvider(id as 'mock') },
+    providers: { get: (id) => getProvider(id as Parameters<typeof getProvider>[0]) },
     tools: { get: getTool, list: listTools },
     memory: (config) => createMemoryStrategy(config),
     estimateCost: (providerId, modelId, usage) =>

@@ -4,7 +4,6 @@ import {
   agentGraphSchema,
   runInputSchema,
   validateGraph,
-  type EvalKind,
   type Run,
 } from '@agentlab/domain';
 import { manualRatingPayloadSchema } from '@agentlab/evals';
@@ -28,6 +27,7 @@ import { loadEnv } from './env.js';
 
 export interface AppOptions {
   databaseUrl?: string;
+  schemaName?: string;
   seedDemo?: boolean;
 }
 
@@ -42,8 +42,8 @@ export interface AppHandle {
 export async function createApp(options: AppOptions = {}): Promise<AppHandle> {
   const env = loadEnv();
   const databaseUrl = options.databaseUrl ?? env.databaseUrl;
-  const { db, raw } = createDbClient({ url: databaseUrl });
-  applySchema(raw);
+  const { db, raw, schemaName } = createDbClient({ url: databaseUrl, schemaName: options.schemaName });
+  await applySchema(raw, schemaName);
 
   const projectRepo = new ProjectRepository(db);
   const agentRepo = new AgentRepository(db);
@@ -60,6 +60,108 @@ export async function createApp(options: AppOptions = {}): Promise<AppHandle> {
 
   app.addHook('onRequest', async (req, reply) => {
     reply.header('x-request-id', req.id);
+  });
+
+  app.get('/', async (_req, reply) => {
+    reply.type('text/html; charset=utf-8');
+    return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AgentLab API</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #17202a;
+        background: #f7f8fb;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+      }
+      main {
+        width: min(920px, calc(100vw - 32px));
+        padding: 32px 0;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 32px;
+        line-height: 1.15;
+      }
+      p {
+        margin: 0;
+        color: #4b5563;
+        line-height: 1.55;
+      }
+      .panel {
+        margin-top: 24px;
+        border: 1px solid #d9dee8;
+        border-radius: 8px;
+        background: #ffffff;
+        overflow: hidden;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 160px 1fr;
+        gap: 16px;
+        padding: 16px 18px;
+        border-top: 1px solid #edf0f5;
+      }
+      .row:first-child {
+        border-top: 0;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        color: #0f766e;
+      }
+      a {
+        color: #0b5cad;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      @media (max-width: 640px) {
+        .row {
+          grid-template-columns: 1fr;
+          gap: 6px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>AgentLab API is running</h1>
+      <p>This local demo exposes the AgentLab build, run, trace, evaluate, and compare workflow through HTTP APIs.</p>
+      <section class="panel" aria-label="Available endpoints">
+        <div class="row">
+          <strong>Status</strong>
+          <span>Server is listening on <code>http://localhost:${env.port}</code>.</span>
+        </div>
+        <div class="row">
+          <strong>Projects</strong>
+          <span><a href="/api/projects">/api/projects</a></span>
+        </div>
+        <div class="row">
+          <strong>Providers</strong>
+          <span><a href="/api/providers">/api/providers</a></span>
+        </div>
+        <div class="row">
+          <strong>Run API</strong>
+          <span>POST <code>/api/runs</code> with an agent version id and prompt input.</span>
+        </div>
+        <div class="row">
+          <strong>Trace Stream</strong>
+          <span>GET <code>/api/runs/:runId/events/stream</code> for server-sent trace events.</span>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>`;
   });
 
   // ---- projects ----
@@ -166,10 +268,17 @@ export async function createApp(options: AppOptions = {}): Promise<AppHandle> {
   });
 
   // ---- runs ----
+  const deterministicEvalKindSchema = z.enum([
+    'non_empty_output',
+    'json_schema_match',
+    'required_terms',
+    'latency_threshold',
+    'cost_threshold',
+  ]);
   const runStartSchema = z.object({
     agentVersionId: z.string().min(1),
     input: runInputSchema,
-    evalKinds: z.array(z.string()).optional(),
+    evalKinds: z.array(deterministicEvalKindSchema).optional(),
   });
   app.post('/api/runs', async (req, reply) => {
     const body = runStartSchema.parse(req.body);
@@ -204,7 +313,7 @@ export async function createApp(options: AppOptions = {}): Promise<AppHandle> {
         input: body.input,
         sink,
         signal: controller.signal,
-        evalKinds: body.evalKinds as EvalKind[] | undefined,
+        evalKinds: body.evalKinds,
       },
       { runRepo, evalRepo, traceRepo },
     ).finally(() => cancellations.delete(runId));
@@ -331,9 +440,25 @@ export async function createApp(options: AppOptions = {}): Promise<AppHandle> {
   });
 
   // ---- providers metadata ----
-  app.get('/api/providers', async () => [
-    { id: 'mock', label: 'Mock (deterministic)', models: ['mock-deterministic', 'mock-expensive'] },
-  ]);
+  app.get('/api/providers', async () => {
+    const providers = [
+      {
+        id: 'mock',
+        label: 'Mock (deterministic)',
+        models: ['mock-deterministic', 'mock-expensive'],
+        configured: true,
+      },
+    ];
+    if (env.openaiConfigured) {
+      providers.push({
+        id: 'openai',
+        label: 'OpenAI',
+        models: [...new Set([env.openaiModel, 'gpt-4o-mini', 'gpt-4o'])],
+        configured: true,
+      });
+    }
+    return providers;
+  });
 
   // ---- error handler ----
   app.setErrorHandler((err: unknown, _req, reply) => {
@@ -352,7 +477,7 @@ export async function createApp(options: AppOptions = {}): Promise<AppHandle> {
     cancellations,
     shutdown: async () => {
       await app.close();
-      raw.close();
+      await raw.end();
     },
   };
 }

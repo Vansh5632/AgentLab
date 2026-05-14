@@ -9,12 +9,26 @@ export interface MetricsStripProps {
 
 export function MetricsStrip({ metrics }: MetricsStripProps): JSX.Element {
   return (
-    <div role="group" aria-label="Run metrics" style={{ display: 'flex', gap: 8 }}>
-      <Badge>{formatLatency(metrics.latencyMs)}</Badge>
-      <Badge>{formatTokens(metrics.totalTokens)} tokens</Badge>
-      <Badge>{metrics.toolCallCount} tools</Badge>
-      <Badge>{formatCostUsd(metrics.estimatedCostUsd)}</Badge>
-      {metrics.errorCount > 0 && <Badge tone="danger">{metrics.errorCount} errors</Badge>}
+    <div role="group" aria-label="Run metrics" className="metrics-strip">
+      <Metric label="Latency" value={formatLatency(metrics.latencyMs)} />
+      <Metric label="Input" value={`${formatTokens(metrics.promptTokens)} tok`} />
+      <Metric label="Output" value={`${formatTokens(metrics.completionTokens)} tok`} />
+      <Metric label="Tools" value={String(metrics.toolCallCount)} />
+      <Metric label="Cost" value={formatCostUsd(metrics.estimatedCostUsd)} />
+      {metrics.errorCount > 0 && (
+        <Badge tone="danger" className="metric-error">
+          {metrics.errorCount} errors
+        </Badge>
+      )}
     </div>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }): JSX.Element {
+  return (
+    <span className="metric-chip">
+      <small>{label}</small>
+      <strong>{value}</strong>
+    </span>
   );
 }

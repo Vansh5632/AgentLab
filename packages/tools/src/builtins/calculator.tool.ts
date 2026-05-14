@@ -141,6 +141,19 @@ export const calculatorTool: ToolDefinition<CalculatorInput, CalculatorOutput> =
   id: 'calculator',
   description: 'Evaluates a basic arithmetic expression with + - * / and parentheses.',
   inputSchema: calculatorInputSchema,
+  jsonSchema: {
+    type: 'object',
+    properties: {
+      expression: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 200,
+        description: 'A basic arithmetic expression using numbers, +, -, *, /, and parentheses.',
+      },
+    },
+    required: ['expression'],
+    additionalProperties: false,
+  },
   execute(input) {
     const result = evaluateSafeExpression(input.expression);
     return { expression: input.expression, result };

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as React from 'react';
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { defaultGraph, makeEdgeId } from '@agentlab/domain';
+import { defaultGraph } from '@agentlab/domain';
 import { AgentBuilder } from '../src/components/builder/AgentBuilder.js';
 
 describe('AgentBuilder', () => {
@@ -47,5 +47,19 @@ describe('AgentBuilder', () => {
     fireEvent.click(screen.getByRole('button', { name: /run/i }));
     expect(onRun).toHaveBeenCalledTimes(1);
     expect(onRun.mock.calls[0]?.[0]?.nodes.length).toBeGreaterThan(0);
+  });
+
+  it('6. Node config edits flow into the graph passed to Run', () => {
+    const onRun = vi.fn();
+    render(<AgentBuilder onRun={onRun} />);
+    const canvas = screen.getByTestId('agent-canvas');
+    fireEvent.click(within(canvas).getByRole('button', { name: /llm llm/i }));
+    fireEvent.change(screen.getByLabelText(/system prompt/i), {
+      target: { value: 'You are a careful lab assistant.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /run/i }));
+    const graph = onRun.mock.calls[0]?.[0];
+    const llm = graph?.nodes.find((node: { type: string }) => node.type === 'llm');
+    expect(llm?.config.systemPrompt).toBe('You are a careful lab assistant.');
   });
 });

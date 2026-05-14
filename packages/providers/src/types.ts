@@ -4,11 +4,20 @@ import type { ProviderId } from '@agentlab/domain';
 export const messageRoleSchema = z.enum(['system', 'user', 'assistant', 'tool']);
 export type MessageRole = z.infer<typeof messageRoleSchema>;
 
+export const toolCallRequestSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  arguments: z.record(z.unknown()),
+});
+
+export type ToolCallRequest = z.infer<typeof toolCallRequestSchema>;
+
 export const messageSchema = z.object({
   role: messageRoleSchema,
   content: z.string(),
   toolCallId: z.string().optional(),
   toolName: z.string().optional(),
+  toolCalls: z.array(toolCallRequestSchema).optional(),
 });
 
 export type Message = z.infer<typeof messageSchema>;
@@ -34,14 +43,6 @@ export const modelRequestSchema = z.object({
 });
 
 export type ModelRequest = z.infer<typeof modelRequestSchema>;
-
-export const toolCallRequestSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  arguments: z.record(z.unknown()),
-});
-
-export type ToolCallRequest = z.infer<typeof toolCallRequestSchema>;
 
 export const tokenUsageSchema = z.object({
   promptTokens: z.number().int().nonnegative(),

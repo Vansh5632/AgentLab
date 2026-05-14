@@ -18,15 +18,27 @@ function toolDescriptors(plan: ExecutionPlan, ctx: RuntimeContext): ToolDescript
     if (inputSchema === undefined) {
       try {
         const tool = ctx.tools.get(node.config.toolId);
-        // We cannot serialize zod cleanly here; provide an empty descriptor schema.
-        inputSchema = { description: tool.description };
+        inputSchema =
+          tool.jsonSchema ?? {
+            type: 'object',
+            properties: {},
+            additionalProperties: true,
+          };
       } catch {
         inputSchema = undefined;
       }
     }
+    let description = node.config.description;
+    if (!description) {
+      try {
+        description = ctx.tools.get(node.config.toolId).description;
+      } catch {
+        description = undefined;
+      }
+    }
     return {
       name: node.config.toolId,
-      description: node.config.description,
+      description,
       inputSchema,
     };
   });
@@ -35,13 +47,13 @@ function toolDescriptors(plan: ExecutionPlan, ctx: RuntimeContext): ToolDescript
 export function buildModelRequest(args: BuildModelRequestArgs): ModelRequest {
   const { plan, ctx, inputText, memory, history } = args;
   const messages: Message[] = [];
-  if (plan.llm.config.systemPrompt) {
-    messages.push({ role: 'system', content: plan.llm.config.systemPrompt });
-  }
-  for (const m of memory.prelude) messages.push({ role: m.role, content: m.content });
   if (history && history.length > 0) {
     for (const h of history) messages.push(h);
   } else {
+    if (plan.llm.config.systemPrompt) {
+      messages.push({ role: 'system', content: plan.llm.config.systemPrompt });
+    }
+    for (const m of memory.prelude) messages.push({ role: m.role, content: m.content });
     messages.push({ role: 'user', content: inputText });
   }
   return {

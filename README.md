@@ -44,16 +44,33 @@ pnpm test
 Every package has an isolated test suite that uses the mock provider and an in-memory database,
 so the full test run does not require Docker, Postgres, or any provider key.
 
+## Browser E2E
+
+```bash
+pnpm test:e2e
+REAL_OPENAI_E2E=1 pnpm test:e2e --grep @real-openai
+```
+
+The default browser suite uses the deterministic mock provider. The real OpenAI smoke test is
+opt-in and reads `OPENAI_API_KEY` plus `OPENAI_MODEL` from `.env.local` or the shell.
+
 ## Run the demo
 
 ```bash
 pnpm install
-pnpm --filter @agentlab/db exec tsx ../../infra/seed/seed-demo-project.ts
 pnpm --filter @agentlab/api dev
 ```
 
-The API listens on http://localhost:4000 by default. From the web layer you can drive the loop
-through the typed API client:
+The API listens on http://localhost:4000 by default and seeds an in-memory demo project on
+startup when `DATABASE_URL` is not set. To use a persistent Postgres database, set
+`DATABASE_URL` and run the seed first:
+
+```bash
+pnpm --filter @agentlab/db seed
+pnpm --filter @agentlab/api dev
+```
+
+From the web layer you can drive the loop through the typed API client:
 
 ```ts
 import { ApiClient } from '@agentlab/web';
@@ -87,5 +104,5 @@ The following capabilities are intentionally out of MVP scope and stay disabled 
 
 - Multi-agent orchestration
 - Marketplace
-- Real provider adapters (OpenAI, Anthropic) — see TODO in `packages/providers/src/registry.ts`
+- Anthropic provider adapter
 - `simple_vector` memory strategy

@@ -16,21 +16,23 @@ import { defaultGraph, makeEventId, makeRunId } from '@agentlab/domain';
 let raw: ReturnType<typeof createDbClient>['raw'] | null = null;
 let db: ReturnType<typeof createDbClient>['db'] | null = null;
 
-beforeEach(() => {
+beforeEach(async () => {
   const c = createDbClient({ url: ':memory:' });
   raw = c.raw;
   db = c.db;
-  applySchema(raw);
+  await applySchema(raw, c.schemaName);
 });
 
-afterEach(() => {
-  raw?.close();
+afterEach(async () => {
+  await raw?.end();
 });
 
 describe('schema migration', () => {
-  it('migrates cleanly from empty', () => {
-    const tables = raw!.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[];
-    const names = tables.map((t) => t.name);
+  it('migrates cleanly from empty', async () => {
+    const result = await raw!.query<{ table_name: string }>(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'",
+    );
+    const names = result.rows.map((t) => t.table_name);
     for (const expected of [
       'workspaces',
       'projects',
@@ -186,5 +188,17 @@ describe('demo seed', () => {
     expect(result.projectId.startsWith('project_')).toBe(true);
     expect(result.agentId.startsWith('agent_')).toBe(true);
     expect(result.versionId.startsWith('version_')).toBe(true);
+  });
+
+  it('is idempotent for repeated dev-server starts', async () => {
+    const first = await seedDemoProject(db!);
+    const second = await seedDemoProject(db!);
+    const projects = new ProjectRepository(db!);
+    const agents = new AgentRepository(db!);
+
+    expect(second).toEqual(first);
+    expect(await projects.list(first.workspaceId)).toHaveLength(1);
+    expect(await agents.listByProject(first.projectId)).toHaveLength(1);
+    expect(await agents.listVersions(first.agentId)).toHaveLength(1);
   });
 });

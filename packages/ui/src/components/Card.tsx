@@ -17,6 +17,7 @@ export function Card({ title, actions, children, style, ...rest }: CardProps): J
         padding: tokens.spacing.lg,
         color: tokens.color.text,
         fontFamily: tokens.font.body,
+        boxShadow: '0 18px 42px rgba(0, 0, 0, 0.18)',
         ...style,
       }}
       {...rest}

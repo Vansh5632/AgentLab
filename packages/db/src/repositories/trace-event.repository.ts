@@ -7,7 +7,7 @@ export class TraceEventRepository {
   constructor(private readonly db: AgentLabDb) {}
 
   async append(event: TraceEvent): Promise<void> {
-    this.db
+    await this.db
       .insert(traceEvents)
       .values({
         id: event.id,
@@ -18,12 +18,11 @@ export class TraceEventRepository {
         payloadJson: event.payload === null ? null : JSON.stringify(event.payload),
         durationMs: event.durationMs,
         timestamp: event.timestamp,
-      })
-      .run();
+      });
   }
 
   async listByRun(runId: string, sinceSequence = -1): Promise<TraceEvent[]> {
-    const rows = this.db
+    const rows = await this.db
       .select()
       .from(traceEvents)
       .where(
@@ -31,8 +30,7 @@ export class TraceEventRepository {
           ? and(eq(traceEvents.runId, runId), gt(traceEvents.sequence, sinceSequence))
           : eq(traceEvents.runId, runId),
       )
-      .orderBy(asc(traceEvents.sequence))
-      .all();
+      .orderBy(asc(traceEvents.sequence));
     return rows.map(this.toEvent);
   }
 
