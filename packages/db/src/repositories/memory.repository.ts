@@ -24,13 +24,13 @@ export class MemoryRepository {
     content: string;
   }): Promise<MemoryItemRecord> {
     const id = makeMemoryId();
-    this.db.insert(memoryItems).values({ id, ...input }).run();
-    const rows = this.db.select().from(memoryItems).where(eq(memoryItems.id, id)).all();
+    await this.db.insert(memoryItems).values({ id, ...input });
+    const rows = await this.db.select().from(memoryItems).where(eq(memoryItems.id, id));
     return rows[0]!;
   }
 
   async listScoped(input: { projectId: string; agentId: string; namespace: string }): Promise<MemoryItemRecord[]> {
-    return this.db
+    return await this.db
       .select()
       .from(memoryItems)
       .where(
@@ -39,7 +39,6 @@ export class MemoryRepository {
           eq(memoryItems.agentId, input.agentId),
           eq(memoryItems.namespace, input.namespace),
         ),
-      )
-      .all();
+      );
   }
 }

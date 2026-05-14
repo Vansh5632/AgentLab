@@ -87,7 +87,10 @@ export async function executeAgentGraph(ctx: RuntimeContext): Promise<ExecuteAge
     let request = buildModelRequest({ plan, ctx, inputText, memory });
     let response = await callModel({ plan, ctx, request, costTracker });
 
-    let history: Message[] = [...request.messages, { role: 'assistant', content: response.content }];
+    let history: Message[] = [
+      ...request.messages,
+      { role: 'assistant', content: response.content, toolCalls: response.toolCalls },
+    ];
     let loops = 0;
     while (
       response.finishReason === 'tool_calls' &&
@@ -105,7 +108,7 @@ export async function executeAgentGraph(ctx: RuntimeContext): Promise<ExecuteAge
         history: [...history],
       });
       response = await callModel({ plan, ctx, request, costTracker });
-      history = [...history, { role: 'assistant', content: response.content }];
+      history = [...history, { role: 'assistant', content: response.content, toolCalls: response.toolCalls }];
       loops += 1;
     }
     ctx.sink.emit(ctx.runId, {

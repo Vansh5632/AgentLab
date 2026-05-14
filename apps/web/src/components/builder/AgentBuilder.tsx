@@ -9,6 +9,7 @@ import {
   type Run,
   type TraceEvent,
 } from '@agentlab/domain';
+import type { ProviderMetadata } from './NodeConfigPanel.js';
 import { useGraphValidation } from '../../hooks/useGraphValidation.js';
 import { AgentCanvas } from './AgentCanvas.js';
 import { NodePalette } from './NodePalette.js';
@@ -24,6 +25,11 @@ export interface AgentBuilderProps {
   isRunning?: boolean;
   run?: Run;
   events?: TraceEvent[];
+  providers?: ProviderMetadata[];
+  onCancelRun?: () => void;
+  onCompareRuns?: () => void;
+  canCompare?: boolean;
+  versionLabel?: string;
 }
 
 export function AgentBuilder({
@@ -33,21 +39,36 @@ export function AgentBuilder({
   isRunning,
   run,
   events = [],
+  providers,
+  onCancelRun,
+  onCompareRuns,
+  canCompare,
+  versionLabel,
 }: AgentBuilderProps): JSX.Element {
   const [graph, setGraph] = React.useState<AgentGraph>(() => initialGraph ?? defaultGraph());
   const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null);
   const validation = useGraphValidation(graph);
 
   const failedNodeId = events.find((e) => e.type === 'run.failed')?.nodeId ?? null;
-  const activeNode = events
-    .slice()
-    .reverse()
-    .find((e) => e.type === 'node.started')?.nodeId ?? null;
+  const activeNode = isRunning
+    ? events
+        .slice()
+        .reverse()
+        .find((e) => e.type === 'node.started')?.nodeId ?? null
+    : null;
+
+  const commitGraph = React.useCallback((next: AgentGraph) => {
+    setGraph({ ...next, metadata: { ...next.metadata, updatedAt: new Date().toISOString() } });
+  }, []);
 
   const addNode = (type: AgentNodeType): void => {
     setGraph((g) => {
       const id = makeNodeId();
       const node = createNode(id, type);
+      node.position = {
+        x: type === 'tool' ? 380 : 120 + g.nodes.length * 42,
+        y: 120 + g.nodes.length * 72,
+      };
       const next: AgentGraph = {
         ...g,
         nodes: [...g.nodes, node],
@@ -65,35 +86,49 @@ export function AgentBuilder({
           ];
         }
       }
+      setSelectedNodeId(id);
       return next;
+    });
+  };
+
+  const updateNode = (nextNode: AgentNode): void => {
+    commitGraph({
+      ...graph,
+      nodes: graph.nodes.map((node) => (node.id === nextNode.id ? nextNode : node)),
     });
   };
 
   const selectedNode = graph.nodes.find((n) => n.id === selectedNodeId) ?? null;
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '180px 1fr 280px', gap: 12 }}>
+    <div className="builder-layout">
       <NodePalette onAddNode={addNode} />
-      <div style={{ display: 'grid', gap: 8 }}>
+      <div className="builder-workbench">
         <RunToolbar
           validation={validation}
           isRunning={isRunning}
           onRun={() => onRun?.(graph)}
           onSave={() => onSave?.(graph)}
+          onCancel={onCancelRun}
+          onCompare={onCompareRuns}
+          canCompare={canCompare}
+          saveLabel={versionLabel ? `Save ${versionLabel}` : 'Save Version'}
         />
         <AgentCanvas
           graph={graph}
           selectedNodeId={selectedNodeId}
           onSelectNode={setSelectedNodeId}
+          onGraphChange={commitGraph}
           activeNodeId={activeNode}
           failedNodeId={failedNodeId}
+          validationNodeIds={validation.affectedNodeIds}
           events={events}
         />
         <RunTraceDrawer run={run} events={events} onSelectNode={setSelectedNodeId} />
       </div>
-      <div style={{ display: 'grid', gap: 8 }}>
-        <NodeConfigPanel node={selectedNode} />
-        <ValidationPanel result={validation} />
+      <div className="builder-side-panel">
+        <NodeConfigPanel node={selectedNode} providers={providers} onUpdateNode={updateNode} />
+        <ValidationPanel result={validation} onSelectNode={setSelectedNodeId} />
       </div>
     </div>
   );

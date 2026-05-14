@@ -20,7 +20,7 @@ export class EvalRepository {
     details: JsonValue | null;
   }): Promise<EvalResult> {
     const id = makeEvalId();
-    this.db
+    await this.db
       .insert(evalResults)
       .values({
         id,
@@ -30,23 +30,21 @@ export class EvalRepository {
         score: input.score,
         comment: input.comment,
         detailsJson: input.details === null ? null : JSON.stringify(input.details),
-      })
-      .run();
+      });
     return (await this.findById(id))!;
   }
 
   async findById(id: string): Promise<EvalResult | null> {
-    const rows = this.db.select().from(evalResults).where(eq(evalResults.id, id)).all();
+    const rows = await this.db.select().from(evalResults).where(eq(evalResults.id, id));
     return rows[0] ? this.toRecord(rows[0]) : null;
   }
 
   async listByRun(runId: string): Promise<EvalResult[]> {
-    return this.db
+    const rows = await this.db
       .select()
       .from(evalResults)
-      .where(eq(evalResults.runId, runId))
-      .all()
-      .map(this.toRecord);
+      .where(eq(evalResults.runId, runId));
+    return rows.map(this.toRecord);
   }
 
   private toRecord = (row: typeof evalResults.$inferSelect): EvalResult => ({

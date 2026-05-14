@@ -32,7 +32,7 @@ export class RunRepository {
     runInput: RunInput;
     graphSnapshot: AgentGraph;
   }): Promise<RunRecord> {
-    this.db
+    await this.db
       .insert(runs)
       .values({
         id: input.id,
@@ -42,29 +42,27 @@ export class RunRepository {
         inputJson: JSON.stringify(input.runInput),
         graphSnapshotJson: JSON.stringify(input.graphSnapshot),
         metricsJson: JSON.stringify(DEFAULT_METRICS),
-      })
-      .run();
+      });
     return (await this.findById(input.id))!;
   }
 
   async findById(id: string): Promise<RunRecord | null> {
-    const rows = this.db.select().from(runs).where(eq(runs.id, id)).all();
+    const rows = await this.db.select().from(runs).where(eq(runs.id, id));
     return rows[0] ? this.toRecord(rows[0]) : null;
   }
 
   async listByProject(projectId: string, limit = 50): Promise<RunRecord[]> {
-    return this.db
+    const rows = await this.db
       .select()
       .from(runs)
       .where(eq(runs.projectId, projectId))
       .orderBy(desc(runs.createdAt))
-      .limit(limit)
-      .all()
-      .map(this.toRecord);
+      .limit(limit);
+    return rows.map(this.toRecord);
   }
 
   async markStarted(id: string, startedAt: string): Promise<void> {
-    this.db.update(runs).set({ status: 'running', startedAt }).where(eq(runs.id, id)).run();
+    await this.db.update(runs).set({ status: 'running', startedAt }).where(eq(runs.id, id));
   }
 
   async markCompleted(input: {
@@ -73,7 +71,7 @@ export class RunRepository {
     metrics: RunMetrics;
     completedAt: string;
   }): Promise<void> {
-    this.db
+    await this.db
       .update(runs)
       .set({
         status: 'completed',
@@ -81,8 +79,7 @@ export class RunRepository {
         metricsJson: JSON.stringify(input.metrics),
         completedAt: input.completedAt,
       })
-      .where(eq(runs.id, input.id))
-      .run();
+      .where(eq(runs.id, input.id));
   }
 
   async markFailed(input: {
@@ -91,7 +88,7 @@ export class RunRepository {
     metrics: RunMetrics;
     completedAt: string;
   }): Promise<void> {
-    this.db
+    await this.db
       .update(runs)
       .set({
         status: 'failed',
@@ -99,8 +96,7 @@ export class RunRepository {
         metricsJson: JSON.stringify(input.metrics),
         completedAt: input.completedAt,
       })
-      .where(eq(runs.id, input.id))
-      .run();
+      .where(eq(runs.id, input.id));
   }
 
   async markCanceled(input: {
@@ -108,15 +104,14 @@ export class RunRepository {
     metrics: RunMetrics;
     completedAt: string;
   }): Promise<void> {
-    this.db
+    await this.db
       .update(runs)
       .set({
         status: 'canceled',
         metricsJson: JSON.stringify(input.metrics),
         completedAt: input.completedAt,
       })
-      .where(eq(runs.id, input.id))
-      .run();
+      .where(eq(runs.id, input.id));
   }
 
   private toRecord = (row: typeof runs.$inferSelect): RunRecord => ({

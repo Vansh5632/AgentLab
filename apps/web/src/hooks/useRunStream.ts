@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { TraceEvent } from '@agentlab/domain';
+import { TRACE_EVENT_TYPES, type TraceEvent } from '@agentlab/domain';
 
 export interface UseRunStreamOptions {
   runId: string;
@@ -24,6 +24,7 @@ export function useRunStream({
 
   useEffect(() => {
     if (!enabled || !runId) return;
+    setEvents([]);
     const Ctor = EventSourceCtor ?? (globalThis as { EventSource?: typeof EventSource }).EventSource;
     if (!Ctor) {
       setStatus('error');
@@ -44,6 +45,9 @@ export function useRunStream({
       }
     };
     es.onmessage = onMessage;
+    for (const type of TRACE_EVENT_TYPES) {
+      es.addEventListener?.(type, onMessage as EventListener);
+    }
     es.onerror = () => setStatus('error');
     return () => {
       es.close();

@@ -30,25 +30,23 @@ export class AgentRepository {
 
   async create(input: { projectId: string; name: string }): Promise<AgentRecord> {
     const id = makeAgentId();
-    this.db
+    await this.db
       .insert(agents)
-      .values({ id, projectId: input.projectId, name: input.name })
-      .run();
+      .values({ id, projectId: input.projectId, name: input.name });
     return (await this.findById(id))!;
   }
 
   async findById(id: string): Promise<AgentRecord | null> {
-    const rows = this.db.select().from(agents).where(eq(agents.id, id)).all();
+    const rows = await this.db.select().from(agents).where(eq(agents.id, id));
     return rows[0] ? this.toRecord(rows[0]) : null;
   }
 
   async listByProject(projectId: string): Promise<AgentRecord[]> {
-    return this.db
+    const rows = await this.db
       .select()
       .from(agents)
-      .where(eq(agents.projectId, projectId))
-      .all()
-      .map(this.toRecord);
+      .where(eq(agents.projectId, projectId));
+    return rows.map(this.toRecord);
   }
 
   async update(id: string, input: { name?: string; currentVersionId?: string | null }): Promise<AgentRecord | null> {
@@ -56,7 +54,7 @@ export class AgentRepository {
     if (input.name !== undefined) patch.name = input.name;
     if (input.currentVersionId !== undefined) patch.currentVersionId = input.currentVersionId;
     if (Object.keys(patch).length > 0) {
-      this.db.update(agents).set(patch).where(eq(agents.id, id)).run();
+      await this.db.update(agents).set(patch).where(eq(agents.id, id));
     }
     return this.findById(id);
   }
@@ -69,7 +67,7 @@ export class AgentRepository {
   }): Promise<AgentVersionRecord> {
     const next = await this.nextVersionNumber(input.agentId);
     const id = makeVersionId();
-    this.db
+    await this.db
       .insert(agentVersions)
       .values({
         id,
@@ -78,34 +76,31 @@ export class AgentRepository {
         graphJson: JSON.stringify(input.graph),
         layoutJson: input.layout ? JSON.stringify(input.layout) : null,
         createdBy: input.createdBy,
-      })
-      .run();
-    this.db.update(agents).set({ currentVersionId: id }).where(eq(agents.id, input.agentId)).run();
+      });
+    await this.db.update(agents).set({ currentVersionId: id }).where(eq(agents.id, input.agentId));
     return (await this.findVersionById(id))!;
   }
 
   async listVersions(agentId: string): Promise<AgentVersionRecord[]> {
-    return this.db
+    const rows = await this.db
       .select()
       .from(agentVersions)
       .where(eq(agentVersions.agentId, agentId))
-      .orderBy(desc(agentVersions.versionNumber))
-      .all()
-      .map(this.toVersionRecord);
+      .orderBy(desc(agentVersions.versionNumber));
+    return rows.map(this.toVersionRecord);
   }
 
   async findVersionById(id: string): Promise<AgentVersionRecord | null> {
-    const rows = this.db.select().from(agentVersions).where(eq(agentVersions.id, id)).all();
+    const rows = await this.db.select().from(agentVersions).where(eq(agentVersions.id, id));
     return rows[0] ? this.toVersionRecord(rows[0]) : null;
   }
 
   private async nextVersionNumber(agentId: string): Promise<number> {
-    const rows = this.db
+    const rows = await this.db
       .select({ v: agentVersions.versionNumber })
       .from(agentVersions)
       .where(eq(agentVersions.agentId, agentId))
-      .orderBy(asc(agentVersions.versionNumber))
-      .all();
+      .orderBy(asc(agentVersions.versionNumber));
     return rows.length > 0 ? rows[rows.length - 1]!.v + 1 : 1;
   }
 
@@ -136,11 +131,11 @@ export class AgentRepository {
 
   // Compose a query with a different field ordering when needed.
   async findByProjectAndName(projectId: string, name: string): Promise<AgentRecord | null> {
-    const rows = this.db
+    const rows = await this.db
       .select()
       .from(agents)
       .where(and(eq(agents.projectId, projectId), eq(agents.name, name)))
-      .all();
+      .limit(1);
     return rows[0] ? this.toRecord(rows[0]) : null;
   }
 }

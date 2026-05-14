@@ -12,17 +12,18 @@ export function ProjectList({ projects, onOpen, onCreate }: ProjectListProps): J
   if (projects.length === 0) {
     return (
       <EmptyState
-        title="No projects yet"
-        description="Create a project to start running agents."
+        title="Create your first lab."
+        description="Build an agent, run it, and inspect every step."
         action={<Button onClick={onCreate}>New Project</Button>}
       />
     );
   }
   return (
-    <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+    <ul className="project-card-grid">
       {projects.map((p) => (
         <li key={p.id}>
           <Card
+            className="lab-panel project-card"
             title={p.name}
             actions={
               <Button size="sm" variant="secondary" onClick={() => onOpen?.(p.id)}>
@@ -30,7 +31,7 @@ export function ProjectList({ projects, onOpen, onCreate }: ProjectListProps): J
               </Button>
             }
           >
-            <p style={{ margin: 0, fontSize: 12, opacity: 0.7 }}>
+            <p className="muted">
               {p.description ?? 'No description'}
             </p>
           </Card>

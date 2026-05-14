@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto';
-
 const ID_PREFIXES = {
   workspace: 'workspace_',
   project: 'project_',
@@ -16,7 +14,13 @@ const ID_PREFIXES = {
 
 export type IdPrefix = keyof typeof ID_PREFIXES;
 
-const slug = (): string => randomUUID().replace(/-/g, '').slice(0, 16);
+const randomUuid = (): string => {
+  const cryptoApi = globalThis.crypto as Crypto | undefined;
+  if (cryptoApi?.randomUUID) return cryptoApi.randomUUID();
+  return `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`;
+};
+
+const slug = (): string => randomUuid().replace(/-/g, '').slice(0, 16);
 
 const make = (kind: IdPrefix): string => `${ID_PREFIXES[kind]}${slug()}`;
 

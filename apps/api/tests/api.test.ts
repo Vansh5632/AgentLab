@@ -3,13 +3,18 @@ import { createApp, type AppHandle } from '../src/index.js';
 import { defaultGraph } from '@agentlab/domain';
 
 let handle: AppHandle;
+const originalOpenAIApiKey = process.env.OPENAI_API_KEY;
+const originalOpenAIModel = process.env.OPENAI_MODEL;
 
 beforeEach(async () => {
+  delete process.env.OPENAI_API_KEY;
+  delete process.env.OPENAI_MODEL;
   handle = await createApp({ databaseUrl: ':memory:' });
 });
 
 afterEach(async () => {
   await handle.shutdown();
+  restoreOpenAIEnv();
 });
 
 async function inject(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: unknown) {
@@ -44,6 +49,14 @@ async function waitForCompletion(runId: string, timeoutMs = 2000): Promise<void>
 }
 
 describe('AgentLab API integration', () => {
+  it('serves a useful root page for browser visits', async () => {
+    const res = await inject('GET', '/');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.body).toContain('AgentLab API is running');
+    expect(res.body).toContain('/api/projects');
+  });
+
   it('creates a project, an agent, and a version', async () => {
     const { project, agent, version } = await bootstrapAgent();
     expect(project.id.startsWith('project_')).toBe(true);
@@ -191,4 +204,66 @@ describe('AgentLab API integration', () => {
     expect(sse.statusCode).toBe(200);
     expect(sse.body).toContain('event: run.completed');
   });
+
+  it('lists only configured providers', async () => {
+    const providers = (await inject('GET', '/api/providers')).json();
+    expect(providers).toEqual([
+      {
+        id: 'mock',
+        label: 'Mock (deterministic)',
+        models: ['mock-deterministic', 'mock-expensive'],
+        configured: true,
+      },
+    ]);
+  });
+
+  it('lists OpenAI provider metadata when an API key is configured', async () => {
+    await handle.shutdown();
+    process.env.OPENAI_API_KEY = 'test-key';
+    process.env.OPENAI_MODEL = 'gpt-test-model';
+    handle = await createApp({ databaseUrl: ':memory:' });
+
+    const providers = (await inject('GET', '/api/providers')).json();
+    expect(providers).toContainEqual({
+      id: 'openai',
+      label: 'OpenAI',
+      models: ['gpt-test-model', 'gpt-4o-mini', 'gpt-4o'],
+      configured: true,
+    });
+  });
+
+  it('fails OpenAI runs clearly when the server has no API key', async () => {
+    const proj = await inject('POST', '/api/projects', { name: 'P' });
+    const project = proj.json();
+    const agentRes = await inject('POST', `/api/projects/${project.id}/agents`, { name: 'A' });
+    const agent = agentRes.json();
+    const graph = defaultGraph({ providerId: 'openai', modelId: 'gpt-4o-mini' });
+    const version = (await inject('POST', `/api/agents/${agent.id}/versions`, { graph })).json();
+
+    const startRes = await inject('POST', '/api/runs', {
+      agentVersionId: version.id,
+      input: { prompt: 'real provider without key' },
+    });
+    expect(startRes.statusCode).toBe(201);
+    const { runId } = startRes.json();
+    await waitForCompletion(runId, 5000);
+    const run = (await inject('GET', `/api/runs/${runId}`)).json();
+    expect(run.status).toBe('failed');
+    expect(run.failureReason).toContain('OPENAI_API_KEY is not configured');
+    const events = (await inject('GET', `/api/runs/${runId}/events`)).json();
+    expect(JSON.stringify(events)).not.toContain('test-key');
+  });
 });
+
+function restoreOpenAIEnv(): void {
+  if (originalOpenAIApiKey === undefined) {
+    delete process.env.OPENAI_API_KEY;
+  } else {
+    process.env.OPENAI_API_KEY = originalOpenAIApiKey;
+  }
+  if (originalOpenAIModel === undefined) {
+    delete process.env.OPENAI_MODEL;
+  } else {
+    process.env.OPENAI_MODEL = originalOpenAIModel;
+  }
+}

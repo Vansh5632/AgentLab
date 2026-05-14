@@ -1,36 +1,39 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   index,
   integer,
+  pgTable,
   primaryKey,
-  sqliteTable,
   text,
   uniqueIndex,
-} from 'drizzle-orm/sqlite-core';
+} from 'drizzle-orm/pg-core';
 
-export const workspaces = sqliteTable('workspaces', {
+const createdAt = () => text('created_at').notNull().default(sql`now()::text`);
+
+export const workspaces = pgTable('workspaces', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
-  createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  createdAt: createdAt(),
 });
 
-export const projects = sqliteTable('projects', {
+export const projects = pgTable('projects', {
   id: text('id').primaryKey(),
   workspaceId: text('workspace_id').notNull(),
   name: text('name').notNull(),
   description: text('description'),
-  createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  createdAt: createdAt(),
 });
 
-export const agents = sqliteTable('agents', {
+export const agents = pgTable('agents', {
   id: text('id').primaryKey(),
   projectId: text('project_id').notNull(),
   name: text('name').notNull(),
   currentVersionId: text('current_version_id'),
-  createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  createdAt: createdAt(),
 });
 
-export const agentVersions = sqliteTable(
+export const agentVersions = pgTable(
   'agent_versions',
   {
     id: text('id').primaryKey(),
@@ -39,12 +42,12 @@ export const agentVersions = sqliteTable(
     graphJson: text('graph_json').notNull(),
     layoutJson: text('layout_json'),
     createdBy: text('created_by').notNull(),
-    createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    createdAt: createdAt(),
   },
   (t) => [uniqueIndex('agent_versions_agent_version_unique').on(t.agentId, t.versionNumber)],
 );
 
-export const runs = sqliteTable('runs', {
+export const runs = pgTable('runs', {
   id: text('id').primaryKey(),
   agentVersionId: text('agent_version_id').notNull(),
   projectId: text('project_id').notNull(),
@@ -56,10 +59,10 @@ export const runs = sqliteTable('runs', {
   failureReason: text('failure_reason'),
   startedAt: text('started_at'),
   completedAt: text('completed_at'),
-  createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  createdAt: createdAt(),
 });
 
-export const traceEvents = sqliteTable(
+export const traceEvents = pgTable(
   'trace_events',
   {
     id: text('id').notNull(),
@@ -78,23 +81,23 @@ export const traceEvents = sqliteTable(
   ],
 );
 
-export const evalResults = sqliteTable('eval_results', {
+export const evalResults = pgTable('eval_results', {
   id: text('id').primaryKey(),
   runId: text('run_id').notNull(),
   kind: text('kind').notNull(),
-  passed: integer('passed', { mode: 'boolean' }),
+  passed: boolean('passed'),
   score: integer('score'),
   comment: text('comment'),
   detailsJson: text('details_json'),
-  createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  createdAt: createdAt(),
 });
 
-export const memoryItems = sqliteTable('memory_items', {
+export const memoryItems = pgTable('memory_items', {
   id: text('id').primaryKey(),
   projectId: text('project_id').notNull(),
   agentId: text('agent_id').notNull(),
   namespace: text('namespace').notNull(),
   role: text('role').notNull(),
   content: text('content').notNull(),
-  createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  createdAt: createdAt(),
 });

@@ -31,6 +31,25 @@ export const mockSearchTool: ToolDefinition<MockSearchInput, MockSearchOutput> =
   id: 'mock_search',
   description: 'Returns deterministic search snippets for known queries.',
   inputSchema: mockSearchInputSchema,
+  jsonSchema: {
+    type: 'object',
+    properties: {
+      query: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 200,
+        description: 'The search query to look up in the deterministic fixture index.',
+      },
+      limit: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 10,
+        description: 'Maximum number of snippets to return.',
+      },
+    },
+    required: ['query'],
+    additionalProperties: false,
+  },
   execute(input) {
     const key = input.query.toLowerCase().split(/\s+/)[0] ?? '';
     const all = FIXTURE_RESULTS[key] ?? [

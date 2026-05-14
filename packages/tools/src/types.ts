@@ -7,6 +7,7 @@ export interface ToolDefinition<TInput = unknown, TOutput = unknown> {
   id: string;
   description: string;
   inputSchema: z.ZodType<TInput, z.ZodTypeDef, unknown>;
+  jsonSchema?: Record<string, unknown>;
   execute: (input: TInput) => Promise<TOutput> | TOutput;
 }
 

@@ -1,10 +1,12 @@
 import type { ProviderId } from '@agentlab/domain';
 import { mockAdapter } from './adapters/mock.adapter.js';
+import { openAIAdapter } from './adapters/openai.adapter.js';
 import type { ProviderAdapter } from './types.js';
 
 const REGISTRY: Partial<Record<ProviderId, ProviderAdapter>> = {
   mock: mockAdapter,
-  // TODO: real provider — see post-MVP wave (OpenAI, Anthropic adapters)
+  openai: openAIAdapter,
+  // TODO: real provider — see post-MVP wave (Anthropic adapter)
 };
 
 export function getProvider(id: ProviderId): ProviderAdapter {

@@ -4,38 +4,54 @@ import type { ValidationResult } from '@agentlab/domain';
 
 export interface ValidationPanelProps {
   result: ValidationResult;
+  onSelectNode?: (nodeId: string) => void;
 }
 
-export function ValidationPanel({ result }: ValidationPanelProps): JSX.Element {
+export function ValidationPanel({ result, onSelectNode }: ValidationPanelProps): JSX.Element {
   return (
     <Card
+      className="lab-panel validation-panel"
       title={
-        <span>
+        <span className="panel-title">
           Validation{' '}
           <Badge tone={result.ok ? 'success' : 'danger'}>{result.ok ? 'ok' : 'errors'}</Badge>
+          {result.warnings.length > 0 && <Badge tone="warning">{result.warnings.length} warnings</Badge>}
         </span>
       }
     >
       {result.errors.length === 0 && result.warnings.length === 0 && (
-        <p style={{ margin: 0, fontSize: 12, opacity: 0.7 }}>No issues detected.</p>
+        <p className="muted">No issues detected.</p>
       )}
       {result.errors.length > 0 && (
-        <ul style={{ paddingLeft: 16, margin: 0, fontSize: 12 }} aria-label="errors">
+        <ul className="issue-list" aria-label="errors">
           {result.errors.map((e, i) => (
             <li key={`err-${i}`}>
-              <Badge tone="danger">{e.code}</Badge> {e.message}
+              <button
+                type="button"
+                disabled={e.nodeIds.length === 0}
+                onClick={() => e.nodeIds[0] && onSelectNode?.(e.nodeIds[0])}
+              >
+                <Badge tone="danger">{e.code}</Badge>
+                <span>{e.message}</span>
+                {e.suggestion && <small>{e.suggestion}</small>}
+              </button>
             </li>
           ))}
         </ul>
       )}
       {result.warnings.length > 0 && (
-        <ul
-          style={{ paddingLeft: 16, margin: '8px 0 0', fontSize: 12 }}
-          aria-label="warnings"
-        >
+        <ul className="issue-list" aria-label="warnings">
           {result.warnings.map((w, i) => (
             <li key={`warn-${i}`}>
-              <Badge tone="warning">{w.code}</Badge> {w.message}
+              <button
+                type="button"
+                disabled={w.nodeIds.length === 0}
+                onClick={() => w.nodeIds[0] && onSelectNode?.(w.nodeIds[0])}
+              >
+                <Badge tone="warning">{w.code}</Badge>
+                <span>{w.message}</span>
+                {w.suggestion && <small>{w.suggestion}</small>}
+              </button>
             </li>
           ))}
         </ul>

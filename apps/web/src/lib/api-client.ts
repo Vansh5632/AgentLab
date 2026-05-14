@@ -33,6 +33,13 @@ export interface AgentVersionRecord {
   createdAt: string;
 }
 
+export interface ProviderRecord {
+  id: 'mock' | 'openai' | 'anthropic';
+  label: string;
+  models: string[];
+  configured?: boolean;
+}
+
 export interface ApiClientOptions {
   baseUrl?: string;
   fetcher?: typeof fetch;
@@ -107,5 +114,11 @@ export class ApiClient {
   }
   compareRuns(leftRunId: string, rightRunId: string): Promise<CompareResult> {
     return this.request(`/compare/runs?leftRunId=${leftRunId}&rightRunId=${rightRunId}`);
+  }
+  cancelRun(runId: string): Promise<{ runId: string; canceling: boolean }> {
+    return this.request(`/runs/${runId}/cancel`, { method: 'POST' });
+  }
+  listProviders(): Promise<ProviderRecord[]> {
+    return this.request('/providers');
   }
 }
